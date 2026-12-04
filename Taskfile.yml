@@ -140,7 +140,6 @@ tasks:
       Exemples:
       task sql FILE=mariadb_init/01_django.sql
       task sql FILE=../django/database_init/01_django.sql
-      task exec SQL_FILE=mariadb_init/01_django.sql
     vars:
       FILE: '{{.FILE | default ""}}'
     preconditions:
