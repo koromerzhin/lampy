@@ -60,13 +60,13 @@ tasks:
     cmds:
     - task: default
 
-  lampy:swarm-init:
+  swarm-init:
     desc: "Initialise le projet en exécutant les tâches d'initialisation"
     silent: true
     cmds:
     - task: docker:swarm:init
 
-  lampy:create-network:
+  create-network:
     desc: "Crée les réseaux Docker nécessaires au projet"
     silent: true
     cmds:
@@ -79,7 +79,7 @@ tasks:
         NETWORK_NAME: serverlampy
         NETWORK_DRIVER: overlay
 
-  lampy:getpull-image:
+  getpull-image:
     desc: "Télécharge les images Docker définies dans le docker-compose.yml"
     silent: true
     cmds:
@@ -87,7 +87,7 @@ tasks:
       vars:
         COMPOSE_FILE: ./docker-compose.yml
 
-  lampy:deploy:
+  deploy:
     desc: "Déploie les stacks Docker définies dans les fichiers docker-compose"
     silent: true
     cmds:
@@ -96,7 +96,7 @@ tasks:
         COMPOSE_FILE: ./docker-compose.yml
         STACK_NAME: "{{.STACK_NAME}}"
 
-  lampy:waiting:
+  waiting:
     desc: "Attend que les services soient opérationnels"
     silent: true
     cmds:
@@ -105,7 +105,7 @@ tasks:
         SERVICES: "mercure,redis,mariadb,mailtest,phpmyadmin,portainer,traefik"
         STACK_NAME: "{{.STACK_NAME}}"
 
-  lampy:ls:
+  ls:
     desc: "Liste les stacks et services Docker"
     silent: true
     cmds:
@@ -113,19 +113,19 @@ tasks:
       vars:
         STACK_NAME: "{{.STACK_NAME}}"
 
-  lampy:exec:
+  exec:
     desc: "Déploie la stack lampy complète (swarm, réseaux, images, deploy, attente, liste)"
     cmds:
     - task: env:init
     - task: env:validate
-    - task: lampy:swarm-init
-    - task: lampy:create-network
-    - task: lampy:getpull-image
-    - task: lampy:deploy
-    - task: lampy:waiting
-    - task: lampy:ls
+    - task: swarm-init
+    - task: create-network
+    - task: getpull-image
+    - task: deploy
+    - task: waiting
+    - task: ls
 
-  lampy:dashboard-password:
+  dashboard-password:
     desc: "Change le mot de passe du dashboard Traefik (basic-auth)"
     silent: true
     summary: |
@@ -142,10 +142,10 @@ tasks:
         (défaut: ./traefik/middlewares.yml)
 
       Exemples:
-      task lampy:dashboard-password
-      task lampy:dashboard-password DASHBOARD_PASSWORD='mon-secret'
+      task dashboard-password
+      task dashboard-password DASHBOARD_PASSWORD='mon-secret'
 
-      Après changement : redéployer (`task lampy:deploy`), le provider
+      Après changement : redéployer (`task deploy`), le provider
       `file` de Traefik ne recharge pas à chaud sans `watch: true`.
     vars:
       DASHBOARD_USER: '{{.DASHBOARD_USER | default "admin"}}'
@@ -186,13 +186,13 @@ tasks:
       sed -i -E "s#^([[:space:]]*-[[:space:]]*'){{.DASHBOARD_USER}}:[^']*#\1{{.DASHBOARD_USER}}:$hash#" "{{.MIDDLEWARES_FILE}}"
       if grep -qF "{{.DASHBOARD_USER}}:$hash" "{{.MIDDLEWARES_FILE}}"; then
         echo "✅ Mot de passe '{{.DASHBOARD_USER}}' mis à jour dans {{.MIDDLEWARES_FILE}}"
-        echo "💡 Redéployez pour appliquer : task lampy:deploy"
+        echo "💡 Redéployez pour appliquer : task deploy"
       else
         echo "❌ Échec de la mise à jour (ligne '{{.DASHBOARD_USER}}:' introuvable ?)"
         exit 1
       fi
 
-  lampy:trust-cert:
+  trust-cert:
     desc: "Installe le certificat Traefik (auto-signé) dans le trust store local (navigateurs)"
     silent: true
     summary: |
@@ -201,7 +201,7 @@ tasks:
       bases NSS des navigateurs (Chrome/Chromium, Firefox) pour supprimer
       l'avertissement "certificat auto-signé".
 
-      Prérequis : stack déployée (`task lampy:deploy`) pour que le volume
+      Prérequis : stack déployée (`task deploy`) pour que le volume
       contienne un certificat. Sudo peut être demandé (mot de passe).
 
       Variables:
@@ -273,7 +273,7 @@ tasks:
       cp "$cert" "$HOME/{{.CERT_NAME}}.crt"
       echo "Fichier exporte pour import manuel : $HOME/{{.CERT_NAME}}.crt"
 
-  lampy:untrust-cert:
+  untrust-cert:
     desc: "Retire le certificat Traefik du trust store local"
     silent: true
     vars:
@@ -295,8 +295,8 @@ tasks:
       rm -f "$HOME/{{.CERT_NAME}}.crt"
       echo "Certificat retire des navigateurs"
 
-  lampy:bash:
-    desc: "Ouvre un shell bash dans le conteneur MariaDB"
+  shell:
+    desc: "Ouvre un shell shell dans le conteneur MariaDB"
     internal: true
     silent: true
     vars:
@@ -307,58 +307,58 @@ tasks:
         STACK_NAME: "{{.STACK_NAME}}"
         SERVICE_NAME: "{{.CONTAINER}}"
 
-  bash:mariadb:
-    desc: "Ouvre un shell bash dans le conteneur MariaDB"
+  shell:mariadb:
+    desc: "Ouvre un shell shell dans le conteneur MariaDB"
     silent: true
     cmds:
-    - task: lampy:bash
+    - task: shell
       vars:
         CONTAINER: mariadb
 
-  bash:mercure:
-    desc: "Ouvre un shell bash dans le conteneur Mercure"
+  shell:mercure:
+    desc: "Ouvre un shell shell dans le conteneur Mercure"
     silent: true
     cmds:
-    - task: lampy:bash
+    - task: shell
       vars:
         CONTAINER: mercure
 
-  bash:redis:
-    desc: "Ouvre un shell bash dans le conteneur Redis"
+  shell:redis:
+    desc: "Ouvre un shell shell dans le conteneur Redis"
     silent: true
     cmds:
-    - task: lampy:bash
+    - task: shell
       vars:
         CONTAINER: redis
 
-  bash:mailtest:
-    desc: "Ouvre un shell bash dans le conteneur MailTest"
+  shell:mailtest:
+    desc: "Ouvre un shell shell dans le conteneur MailTest"
     silent: true
     cmds:
-    - task: lampy:bash
+    - task: shell
       vars:
         CONTAINER: mailtest
 
-  bash:phpmyadmin:
-    desc: "Ouvre un shell bash dans le conteneur phpMyAdmin"
+  shell:phpmyadmin:
+    desc: "Ouvre un shell shell dans le conteneur phpMyAdmin"
     silent: true
     cmds:
-    - task: lampy:bash
+    - task: shell
       vars:
         CONTAINER: phpmyadmin
 
-  bash:portainer:
-    desc: "Ouvre un shell bash dans le conteneur Portainer"
+  shell:portainer:
+    desc: "Ouvre un shell shell dans le conteneur Portainer"
     silent: true
     cmds:
-    - task: lampy:bash
+    - task: shell
       vars:
         CONTAINER: portainer
 
-  bash:traefik:
-    desc: "Ouvre un shell bash dans le conteneur Traefik"
+  shell:traefik:
+    desc: "Ouvre un shell shell dans le conteneur Traefik"
     silent: true
     cmds:
-    - task: lampy:bash
+    - task: shell
       vars:
         CONTAINER: traefik
