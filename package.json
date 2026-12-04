@@ -1,6 +1,6 @@
 {
   "name": "@koromerzhin/lampy",
-  "version": "6.0.0",
+  "version": "6.1.0",
   "description": "Example local server",
   "scripts": {
     "release": "release-it"
