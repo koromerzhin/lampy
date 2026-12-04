@@ -97,6 +97,17 @@ task ls
 Les montages `${PWD}` de `docker-compose.yml` supposent un lancement depuis la
 racine du dépôt.
 
+## Import SQL
+
+```sh
+task sql FILE=mariadb_init/01_django.sql
+task sql FILE=../django/database_init/01_django.sql
+task exec SQL_FILE=mariadb_init/01_django.sql
+```
+
+Le fichier est lu depuis l'hôte puis envoyé via stdin : il n'a pas besoin
+d'être copié dans `mariadb_init/`. `SQL_FILE` est optionnel sur `task exec`.
+
 ## Usage quotidien
 
 ```sh

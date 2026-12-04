@@ -115,6 +115,8 @@ tasks:
 
   exec:
     desc: "Déploie la stack lampy complète (swarm, réseaux, images, deploy, attente, liste)"
+    vars:
+      SQL_FILE: '{{.SQL_FILE | default ""}}'
     cmds:
     - task: env:init
     - task: env:validate
@@ -123,7 +125,58 @@ tasks:
     - task: getpull-image
     - task: deploy
     - task: waiting
+    - task: sql
+      vars:
+        FILE: '{{.SQL_FILE}}'
+      if: 'test -n "{{.SQL_FILE}}"'
     - task: ls
+
+  sql:
+    desc: "Exécute un fichier SQL dans le conteneur MariaDB"
+    silent: true
+    summary: |
+      Exécute un fichier SQL sur la base MariaDB de la stack.
+      Le fichier est lu depuis l'hôte puis envoyé via stdin : il n'a pas
+      besoin d'être copié dans `mariadb_init/`.
+
+      Variables:
+      - FILE: fichier SQL à exécuter (requis)
+      - STACK_NAME: nom de la stack (défaut: STACK du .env)
+
+      Exemples:
+      task sql FILE=mariadb_init/01_django.sql
+      task sql FILE=../django/database_init/01_django.sql
+      task exec SQL_FILE=mariadb_init/01_django.sql
+    vars:
+      FILE: '{{.FILE | default ""}}'
+    preconditions:
+    - sh: command -v docker
+      msg: "Docker n'est pas installé ou accessible"
+    cmds:
+    - |
+      if [ -z "{{.FILE}}" ]; then
+        echo "❌ FILE est requis"
+        echo "💡 Exemple : task sql FILE=mariadb_init/01_django.sql"
+        exit 1
+      fi
+      if [ ! -f "{{.FILE}}" ]; then
+        echo "❌ Le fichier '{{.FILE}}' n'existe pas"
+        exit 1
+      fi
+
+      container_id=$(docker ps \
+        --filter "label=com.docker.swarm.service.name={{.STACK_NAME}}_mariadb" \
+        --format '{{`{{.ID}}`}}' | head -n 1)
+      if [ -z "$container_id" ]; then
+        echo "❌ Aucun conteneur MariaDB actif pour la stack '{{.STACK_NAME}}'"
+        echo "💡 Lancez d'abord : task exec"
+        exit 1
+      fi
+
+      echo "🗄️  Exécution de '{{.FILE}}' dans MariaDB (stack {{.STACK_NAME}})..."
+      docker exec -i "$container_id" \
+        mariadb -uroot -p"$MYSQL_ROOT_PASSWORD" < "{{.FILE}}"
+      echo "✅ Fichier SQL exécuté"
 
   dashboard-password:
     desc: "Change le mot de passe du dashboard Traefik (basic-auth)"
