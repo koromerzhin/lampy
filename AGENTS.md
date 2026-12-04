@@ -20,6 +20,8 @@ docker compose config --quiet
 task lint:all               # yml + md + action + docker
 task deploy                 # redeploy after config changes
 task exec                   # full one-shot: swarm, networks, pull, deploy, wait, ls
+task exec SQL_FILE=path.sql # same, then import the SQL file into MariaDB
+task sql FILE=path.sql      # import any host SQL file (stdin) into MariaDB
 task waiting                # wait for the 7 services to be 1/1
 task dashboard-password     # rewrites the APR1 hash in traefik/middlewares.yml
 ```
