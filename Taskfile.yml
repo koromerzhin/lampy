@@ -115,8 +115,6 @@ tasks:
 
   exec:
     desc: "Déploie la stack lampy complète (swarm, réseaux, images, deploy, attente, liste)"
-    vars:
-      SQL_FILE: '{{.SQL_FILE | default ""}}'
     cmds:
     - task: env:init
     - task: env:validate
@@ -125,10 +123,6 @@ tasks:
     - task: getpull-image
     - task: deploy
     - task: waiting
-    - task: sql
-      vars:
-        FILE: '{{.SQL_FILE}}'
-      if: 'test -n "{{.SQL_FILE}}"'
     - task: ls
 
   sql:
