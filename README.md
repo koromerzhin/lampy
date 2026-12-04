@@ -1,62 +1,71 @@
-# lampy 🛠️
+# lampy
 
-[![Version](https://img.shields.io/github/package-json/v/koromerzhin/lampy)](CHANGELOG.md)
-[![Maintenance](https://img.shields.io/badge/Maintained%3F-yes-green.svg)](https://github.com/koromerzhin/lampy/graphs/commit-activity)
 [![Continuous Integration](https://github.com/koromerzhin/lampy/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/koromerzhin/lampy/actions)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Version](https://img.shields.io/github/package-json/v/koromerzhin/lampy)](CHANGELOG.md)
 
-> Stack LAMP locale sur Docker Swarm : MariaDB, Redis, Mercure, Mailpit,
-> phpMyAdmin, Portainer et Traefik, pilotée par [Task](https://taskfile.dev/).
+> Stack LAMP locale sur Docker Swarm — MariaDB, Redis, Mercure, Mailpit,
+> phpMyAdmin, Portainer et Traefik — pilotée par [Task](https://taskfile.dev/).
 
 ## Services
 
 | Service | Image | Accès |
 | ------- | ----- | ----- |
-| traefik | traefik:v3.7.14 | proxy.traefik.me (dashboard) |
-| mercure | dunglas/mercure:v1.1.2 | interne (/.well-known/mercure) |
-| redis | redis:8.10.2 | interne |
-| mariadb | mariadb:13.0.2 | 127.0.0.1:3306 |
-| mailtest | axllent/mailpit:v1.31.5 | mailtest.traefik.me |
-| phpmyadmin | phpmyadmin/phpmyadmin:5.2.3 | phpmyadmin.traefik.me |
-| portainer | portainer/portainer-ce:2.45.2 | portainer.traefik.me |
-| reverse | alpine:3.23 | certificats traefik.me (one-shot) |
+| `traefik` | `traefik:v3.8.0` | <https://proxy.traefik.me> (dashboard) |
+| `mercure` | `dunglas/mercure:v1.1.7` | interne (`/.well-known/mercure`) |
+| `redis` | `redis:8.12.0` | interne |
+| `mariadb` | `mariadb:13.1.2` | `127.0.0.1:3306` |
+| `mailtest` | `axllent/mailpit:v1.34.1` | <https://mailtest.traefik.me> |
+| `phpmyadmin` | `phpmyadmin/phpmyadmin:5.2.3` | <https://phpmyadmin.traefik.me> |
+| `portainer` | `portainer/portainer-ce:2.45.4` | <https://portainer.traefik.me> |
+| `reverse` | `alpine:3.25` | one-shot : certificats `traefik.me` |
 
-Les frontaux sont sur le réseau `proxylampy`, les backends sur
+`reverse` génère les certificats dans le volume `traefik_certs`, puis s'arrête.
+Les frontaux sont sur le réseau overlay `proxylampy`, les backends sur
 `serverlampy` (voir `docker-compose.yml`).
 
 ## Prérequis
 
-- [task](https://taskfile.dev/) et [Docker](https://docs.docker.com/) (mode Swarm)
-- [Node.js](https://nodejs.org/) (version dans `.nvmrc`, `nvm use`) pour le lint
-- `openssl` pour (re)générer le mot de passe du dashboard
+- [Task](https://taskfile.dev/) et Docker en mode Swarm
+- Node.js 22 (`nvm use`, version dans `.nvmrc`) pour le lint et la release
+- `openssl` pour le hash du dashboard
+- `go` pour `actionlint` (`task lint:action`)
 
 ## Installation
 
 ```sh
-git clone --recursive https://github.com/koromerzhin/lampy.git lampy
+git clone --recursive https://github.com/koromerzhin/lampy.git
 cd lampy
 npm ci
 ```
 
+`taskfiles/` est un sous-module Git : clonez avec `--recursive`, ou lancez
+`git submodule update --init` après coup.
+
 ## Configuration
 
 ```sh
-task lampy:env:init
+task env:init       # crée .env depuis .env.example, sans écraser l'existant
+task env:validate
 ```
 
-Crée `.env` depuis `.env.example` (sans écraser l'existant), puis
-éditez `.env` (jamais committé) : mots de passe, clés JWT Mercure
-(`openssl rand -hex 32`) et surtout `ADVERTISEADDR`, qui **doit** être une
-IP locale existante (`ip -4 addr show`) — sinon `docker swarm init`
-échoue avec « must specify a listening address ».
+Le fichier `.env` n'est jamais committé. Renseignez les mots de passe et les
+clés JWT Mercure (`openssl rand -hex 32`).
 
-Changez le mot de passe du dashboard Traefik (`admin` / `changeme` par défaut) :
+`ADVERTISEADDR` peut rester vide : l'adresse d'annonce Swarm est alors
+auto-détectée. Une valeur fournie mais absente des interfaces locales est
+ignorée au profit de l'adresse détectée.
+
+Mot de passe du dashboard Traefik (utilisateur `admin`) :
 
 ```sh
-task lampy:dashboard-password
+task dashboard-password
+task dashboard-password DASHBOARD_PASSWORD='mon-secret'
 ```
 
-Puis validez la configuration :
+Le hash APR1 est réécrit dans `traefik/middlewares.yml` ; redéployez ensuite
+avec `task deploy`.
+
+Validation finale :
 
 ```sh
 task env:validate
@@ -65,51 +74,77 @@ docker compose config --quiet
 
 ## Déploiement
 
-```sh
-task lampy:exec
-```
-
-Cela enchaîne : init Swarm → réseaux `overlay` → pull des images →
-`docker stack deploy` → attente des 7 services → liste. Suivi au quotidien :
+Tout-en-un :
 
 ```sh
-task lampy:ls
-task lampy:waiting
-task bash:mariadb   # shell dans un service (mariadb, redis, mercure, …)
+task exec
 ```
+
+Enchaîne : initialisation Swarm → réseaux `proxylampy`/`serverlampy` → pull
+des images → `docker stack deploy` → attente des 7 services → liste.
+
+Étapes séparées (utile pour redéployer après une modification) :
+
+```sh
+task swarm-init
+task create-network
+task getpull-image
+task deploy
+task waiting
+task ls
+```
+
+Les montages `${PWD}` de `docker-compose.yml` supposent un lancement depuis la
+racine du dépôt.
+
+## Usage quotidien
+
+```sh
+task ls              # état des services de la stack
+task waiting         # attend que chaque service soit 1/1
+task bash:mariadb    # shell dans un service (mariadb, redis, mercure, …)
+task --list          # liste complète des tâches
+```
+
+Certificats locaux (`traefik.me`, auto-signés) : `task trust-cert` les ajoute
+au trust store système et aux navigateurs, `task untrust-cert` les retire.
+
+## Qualité
+
+```sh
+npm ci
+task lint:all
+```
+
+`lint:all` enchaîne `lint:yml`, `lint:md`, `lint:action` et `lint:docker` ; les
+fichiers de `taskfiles/` sont ignorés pour YAML et Markdown. La CI
+(`.github/workflows/ci.yml`) exécute aussi un déploiement complet dans le job
+`launch`, afin de détecter un `.env` incomplet ou une image cassée.
+
+## Publication
+
+```sh
+npm run release
+```
+
+`release-it` exige la branche `main`, lance `task lint:all` avant de versionner
+et met à jour `CHANGELOG.md`.
 
 ## ⚠️ Usage local uniquement
 
-Cette stack est calibrée pour un poste de développement : hub Mercure
-ouvert (`ALLOW_ANONYMOUS`, CORS `*`), certificats `traefik.me` récupérés en
-HTTP, dashboard Traefik protégé par un simple basic-auth. Ne l'exposez pas
-telle quelle sur un réseau non maîtrisé.
-
-## Aide
-
-```sh
-task --list
-task help
-task env:show
-```
-
-## Intégration continue
-
-- `lint` : `npm ci` + `task lint:all`, avec garde-fou anti-placeholder
-  (`CHANGE_ME` interdit dans `traefik/middlewares.yml`).
-- `launch` : recrée `.env` depuis l'exemple et déploie la stack complète
-  sur le runner — premier endroit où un secret vide ou une image cassée
-  se voient (timeout `lampy:waiting`).
+Cette stack est calibrée pour un poste de développement : hub Mercure ouvert
+(`ALLOW_ANONYMOUS`, CORS `*`), certificats `traefik.me` générés en local et
+dashboard Traefik protégé par un simple basic-auth. Ne l'exposez pas telle
+quelle sur un réseau non maîtrisé.
 
 ## 🤝 Contribution
 
-Contributions, issues et demandes de fonctionnalités bienvenues :
+Contributions, issues et demandes de fonctionnalités sont bienvenues :
 [issues](https://github.com/koromerzhin/lampy/issues).
 
 ## 📝 Licence
 
-Copyright © 2019 [koromerzhin](https://github.com/koromerzhin).
-Projet sous licence [MIT](https://github.com/koromerzhin/lampy/blob/develop/LICENSE).
+Projet sous licence MIT, © 2019 [koromerzhin](https://github.com/koromerzhin).
 
 ## ✨ Contributeurs
 

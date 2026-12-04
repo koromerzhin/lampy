@@ -13,10 +13,10 @@ volumes:
 
 services:
   mercure:
-    # Majeure v1.x (1.1.2 au 2026-10-13) : vars JWT inchangées (vérifiées
+    # Majeure v1.x (1.1.7 au 2026-12-01) : vars JWT inchangées (vérifiées
     # dans le Caddyfile amont) ; à valider au deploy : publication anonyme
     # (ALLOW_ANONYMOUS ci-dessous ignoré ? → MERCURE_EXTRA_DIRECTIVES).
-    image: dunglas/mercure:v1.1.2
+    image: dunglas/mercure:v1.1.7
     environment:
       MERCURE_PUBLISHER_JWT_KEY: ${MERCURE_PUBLISHER_JWT_KEY}
       MERCURE_SUBSCRIBER_JWT_KEY: ${MERCURE_SUBSCRIBER_JWT_KEY}
@@ -33,7 +33,7 @@ services:
       labels:
         - "traefik.enable=false"
   redis:
-    image: redis:8.10.2
+    image: redis:8.12.0
     networks:
       - serverlampy
     deploy:
@@ -42,7 +42,7 @@ services:
   mariadb:
     # Majeure 13.x : sauvegarder le volume mariadb_data avant le premier
     # démarrage (upgrade du datadir), puis vérifier les logs d'init.
-    image: mariadb:13.0.2
+    image: mariadb:13.1.2
     command: --transaction-isolation=READ-COMMITTED --binlog-format=ROW --innodb-file-per-table=1 --skip-innodb-read-only-compressed
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
@@ -61,7 +61,7 @@ services:
       labels:
         - "traefik.enable=false"
   mailtest:
-    image: axllent/mailpit:v1.31.5
+    image: axllent/mailpit:v1.34.1
     networks:
       - serverlampy
       - proxylampy
@@ -93,7 +93,7 @@ services:
         - "traefik.http.routers.phpmyadmin.middlewares=hsts@file"
         - "traefik.http.services.phpmyadmin.loadbalancer.server.port=80"
   portainer:
-    image: portainer/portainer-ce:2.45.2
+    image: portainer/portainer-ce:2.45.4
     networks:
       - proxylampy
     volumes:
@@ -111,9 +111,9 @@ services:
   reverse:
     # DEV UNIQUEMENT : récupère les certificats/ clés *publics* de dev
     # traefik.me en HTTP. Acceptable en local, jamais en production.
-    # Alpine épinglé sur la branche 3.23 (patchs de sécurité suivis).
-    image: alpine:3.23
-    command: sh -c "cd /etc/ssl/traefik && wget traefik.me/cert.pem -O cert.pem && wget traefik.me/privkey.pem -O privkey.pem"
+    # Alpine épinglé sur la branche 3.25 (patchs de sécurité suivis).
+    image: alpine:3.25
+    command: sh -c "apk add --no-cache openssl >/dev/null 2>&1; openssl req -x509 -nodes -days 825 -newkey rsa:2048 -keyout /etc/ssl/traefik/privkey.pem -out /etc/ssl/traefik/cert.pem -subj '/CN=lampy local CA' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign,digitalSignature,keyEncipherment' -addext 'subjectAltName=DNS:traefik.me,DNS:*.traefik.me,DNS:localhost,IP:127.0.0.1,IP:192.168.1.32' 2>/dev/null; test -s /etc/ssl/traefik/cert.pem && test -s /etc/ssl/traefik/privkey.pem"
     volumes:
       - traefik_certs:/etc/ssl/traefik
     deploy:
@@ -122,7 +122,7 @@ services:
       labels:
         - "traefik.enable=false"
   traefik:
-    image: traefik:v3.7.14
+    image: traefik:v3.8.0
     environment:
       TZ: Europe/Paris
     # Enables the web UI and tells Traefik to listen to docker
@@ -149,9 +149,4 @@ services:
         constraints:
           - node.role == manager
       labels:
-        - "traefik.enable=true"
-        - "traefik.http.routers.proxy.rule=Host(`proxy.traefik.me`)"
-        - "traefik.http.routers.proxy-tls.tls.domains[0].main=proxy.traefik.me"
-        - "traefik.http.routers.proxy.tls=true"
-        - "traefik.http.routers.proxy.middlewares=dashboard-auth@file,hsts@file"
-        - "traefik.http.services.traefik.loadbalancer.server.port=8080"
+        - "traefik.enable=false"
