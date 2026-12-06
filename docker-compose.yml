@@ -18,8 +18,8 @@ services:
     # (ALLOW_ANONYMOUS ci-dessous ignoré ? → MERCURE_EXTRA_DIRECTIVES).
     image: dunglas/mercure:v1.1.7
     environment:
-      MERCURE_PUBLISHER_JWT_KEY: ${MERCURE_PUBLISHER_JWT_KEY}
-      MERCURE_SUBSCRIBER_JWT_KEY: ${MERCURE_SUBSCRIBER_JWT_KEY}
+      MERCURE_PUBLISHER_JWT_KEY: ${MERCURE_PUBLISHER_JWT_KEY:-!ChangeThisMercureHubJWTSecretKey!}
+      MERCURE_SUBSCRIBER_JWT_KEY: ${MERCURE_SUBSCRIBER_JWT_KEY:-!ChangeThisMercureHubJWTSecretKey!}
       # DEV UNIQUEMENT : hub ouvert (pas d'auth requise, CORS *).
       # Ne jamais exposer tel quel hors poste local.
       ALLOW_ANONYMOUS: "1"
@@ -45,7 +45,7 @@ services:
     image: mariadb:13.1.2
     command: --transaction-isolation=READ-COMMITTED --binlog-format=ROW --innodb-file-per-table=1 --skip-innodb-read-only-compressed
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change_me_mysql_root}
       TZ: Europe/Paris
     volumes:
       - ${PWD}/mariadb_init:/docker-entrypoint-initdb.d
@@ -78,7 +78,7 @@ services:
     environment:
       PMA_HOST: mariadb
       PMA_USER: root
-      PMA_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      PMA_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change_me_mysql_root}
     depends_on:
       - mariadb
     networks:
